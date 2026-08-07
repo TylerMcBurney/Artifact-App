@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<title>Iron Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#17181A;
+    --surface:#1F2124;
+    --surface-2:#26282C;
+    --hairline:#34373C;
+    --text:#EDEAE3;
+    --text-dim:#96928A;
+    --text-faint:#5F5D59;
+    --red:#C1443B;
+    --blue:#4677AC;
+    --gold:#CC9A3D;
+    --green:#4C8C6B;
+    --plum:#93608F;
+    --grey:#6B7280;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);}
+  body{
+    font-family:'Inter',system-ui,sans-serif;
+    padding-bottom:env(safe-area-inset-bottom);
+    min-height:100vh;
+    overscroll-behavior-y:contain;
+  }
+  .display{font-family:'Oswald',system-ui,sans-serif; text-transform:uppercase;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+
+  header{
+    padding:18px 18px 10px;
+    position:sticky; top:0; z-index:20;
+    background:linear-gradient(var(--bg) 80%, transparent);
+  }
+  .brand{display:flex; align-items:baseline; justify-content:space-between;}
+  .brand h1{font-size:22px; letter-spacing:1.5px; margin:0; font-weight:700;}
+  .brand .plate-dot{width:10px;height:10px;border-radius:50%; display:inline-block; margin-right:8px; vertical-align:middle;}
+  .brand small{color:var(--text-faint); font-size:11px; letter-spacing:2px; font-weight:500;}
+  .session-note{font-size:10.5px; color:var(--text-faint); margin-top:2px; letter-spacing:0.3px;}
+
+  .week-strip{display:flex; gap:8px; margin-top:16px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px;}
+  .week-strip::-webkit-scrollbar{display:none;}
+  .day-chip{
+    flex:1 0 auto; min-width:42px;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:8px 4px 10px; border-radius:14px; border:1px solid transparent;
+    background:var(--surface); cursor:pointer; user-select:none;
+    transition:transform .15s ease, border-color .15s ease;
+  }
+  .day-chip:active{transform:scale(0.94);}
+  .day-chip .dow{font-size:10px; letter-spacing:1px; color:var(--text-faint); font-weight:600;}
+  .day-chip .num{font-size:15px; font-weight:600; color:var(--text-dim);}
+  .day-chip .ring{width:9px;height:9px;border-radius:50%; border:1.5px solid var(--chip-color, var(--grey)); margin-top:1px;}
+  .day-chip.complete .ring{background:var(--chip-color, var(--grey));}
+  .day-chip.today{border-color:var(--text-dim);}
+  .day-chip.selected{background:var(--surface-2); border-color:var(--chip-color, var(--text));}
+  .day-chip.selected .num, .day-chip.selected .dow{color:var(--text);}
+
+  main{padding:8px 18px 100px; max-width:520px; margin:0 auto;}
+  .day-title-row{display:flex; align-items:center; gap:10px; margin:18px 0 4px;}
+  .plate-bar{width:6px; height:30px; border-radius:3px; background:var(--accent); flex:0 0 auto;}
+  .day-title{flex:1; min-width:0;}
+  .day-title h2{margin:0; font-size:26px; letter-spacing:0.5px; line-height:1.05;}
+  .day-title p{margin:2px 0 0; color:var(--text-dim); font-size:13px; font-weight:500;}
+
+  .edit-btn{
+    flex:0 0 auto; background:var(--surface); border:1px solid var(--hairline); color:var(--text-dim);
+    font-size:11px; letter-spacing:1px; font-weight:700; padding:9px 14px; border-radius:20px;
+    cursor:pointer; font-family:'Oswald',sans-serif;
+  }
+  .edit-btn.active{background:var(--accent); color:#14151A; border-color:var(--accent);}
+
+  .progress-row{display:flex; align-items:center; gap:10px; margin:14px 0 22px;}
+  .progress-track{flex:1; height:6px; background:var(--surface-2); border-radius:4px; overflow:hidden;}
+  .progress-fill{height:100%; background:var(--accent); border-radius:4px; transition:width .4s ease;}
+  .progress-label{font-size:12px; color:var(--text-dim); font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+  .section{margin-bottom:22px;}
+  .section-title{font-size:11px; letter-spacing:2px; color:var(--text-faint); font-weight:700; margin:0 0 8px 2px;}
+  .card{background:var(--surface); border-radius:16px; border:1px solid var(--hairline); overflow:hidden;}
+
+  .task-row{
+    display:flex; align-items:center; gap:12px; padding:14px 14px; min-height:56px;
+    border-bottom:1px solid var(--hairline); cursor:pointer; user-select:none; -webkit-user-select:none;
+    transition:background .15s ease;
+  }
+  .task-row:last-child{border-bottom:none;}
+  .task-row:active{background:var(--surface-2);}
+
+  .checkbox{
+    width:26px; height:26px; border-radius:50%; flex:0 0 auto; border:2px solid var(--text-faint);
+    display:flex; align-items:center; justify-content:center;
+    transition:background .2s ease, border-color .2s ease, transform .25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .checkbox svg{width:14px;height:14px; opacity:0; transform:scale(0.5); transition:opacity .15s ease, transform .2s ease;}
+  .task-row.checked .checkbox{background:var(--accent); border-color:var(--accent); transform:scale(1.05);}
+  .task-row.checked .checkbox svg{opacity:1; transform:scale(1);}
+
+  .task-body{flex:1; min-width:0;}
+  .task-name-wrap{position:relative; display:inline-block; max-width:100%;}
+  .task-name{font-size:15px; font-weight:600; color:var(--text); transition:color .3s ease; line-height:1.3;}
+  .task-row.checked .task-name{color:var(--text-dim);}
+  .chalk-line{
+    position:absolute; left:-2px; right:-2px; top:52%; height:3px;
+    background:linear-gradient(90deg, transparent 0%, var(--accent) 12%, var(--accent) 88%, transparent 100%);
+    border-radius:2px; transform:scaleX(0); transform-origin:left; opacity:0;
+    transition:transform .3s cubic-bezier(.2,.8,.3,1), opacity .1s ease;
+  }
+  .task-row.checked .chalk-line{transform:scaleX(1); opacity:0.9;}
+  .task-detail{font-size:12.5px; color:var(--text-faint); margin-top:2px; font-weight:500;}
+
+  .edit-row{align-items:flex-start; gap:10px; cursor:default;}
+  .edit-fields{flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;}
+  .edit-input{
+    background:var(--surface-2); border:1px solid var(--hairline); color:var(--text); border-radius:8px;
+    padding:9px 10px; font-family:'Inter',sans-serif; font-size:14px; width:100%;
+  }
+  .edit-input:focus{outline:2px solid var(--accent); outline-offset:1px;}
+  .edit-input.detail-input{font-size:12.5px; color:var(--text-dim);}
+  .delete-btn{
+    width:30px;height:30px;border-radius:50%; background:var(--surface-2); border:1px solid var(--hairline);
+    color:var(--text-dim); font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center;
+    flex:0 0 auto; cursor:pointer; margin-top:2px;
+  }
+  .add-row{
+    padding:14px; text-align:center; color:var(--accent); font-weight:700; font-size:13px;
+    letter-spacing:0.5px; cursor:pointer; font-family:'Oswald',sans-serif;
+  }
+  .reset-link{display:block; text-align:center; margin:6px 0 30px; color:var(--text-faint); font-size:12px; text-decoration:underline; cursor:pointer;}
+  .edit-hint{font-size:12px; color:var(--text-faint); margin:0 0 18px 2px;}
+
+  .complete-banner{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    padding:16px 18px calc(16px + env(safe-area-inset-bottom));
+    background:var(--accent); display:flex; align-items:center; justify-content:center; gap:10px;
+    transform:translateY(110%); transition:transform .4s cubic-bezier(.2,.9,.25,1); font-family:'Oswald',sans-serif;
+  }
+  .complete-banner.show{transform:translateY(0);}
+  .complete-banner span{font-size:15px; letter-spacing:1.5px; font-weight:600; color:#14151E;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div>
+      <h1><span class="plate-dot" id="brandDot"></span>IRON LOG</h1>
+      <div class="session-note" id="sessionNote"></div>
+    </div>
+    <small id="weekLabel">WK —</small>
+  </div>
+  <div class="week-strip" id="weekStrip"></div>
+</header>
+
+<main>
+  <div class="day-title-row">
+    <div class="plate-bar" id="plateBar"></div>
+    <div class="day-title">
+      <h2 id="dayName" class="display">—</h2>
+      <p id="dayFocus">—</p>
+    </div>
+    <button class="edit-btn" id="editBtn">EDIT</button>
+  </div>
+
+  <div class="progress-row" id="progressRow">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">0/0</div>
+  </div>
+  <p class="edit-hint" id="editHint" style="display:none;">Editing this day's exercises — changes save automatically and apply every week.</p>
+
+  <div id="sections"></div>
+  <div id="resetWrap"></div>
+</main>
+
+<div class="complete-banner" id="banner"><span>✓ DAY COMPLETE — LOGGED</span></div>
+
+<script>
+const COLORS = { red:'#C1443B', blue:'#4677AC', gold:'#CC9A3D', green:'#4C8C6B', plum:'#93608F', grey:'#6B7280' };
+
+const ROUTINES = {
+  1: { label:'Monday', focus:'Upper Body A — Chest & Back Focus', color:'red', sections:[
+      {title:'Lift · 40–50 min', tasks:[
+        {n:'Incline Dumbbell Bench Press', d:'3 x 8–10'},
+        {n:'Lat Pulldowns or Pull-ups', d:'3 x 8–10'},
+        {n:'Seated Cable / Chest-Supported Row', d:'3 x 8–10'},
+        {n:'Standing Dumbbell Overhead Press', d:'3 x 10–12'},
+        {n:'DB Curls superset Cable Tricep Pushdowns', d:'3 x 10–12 each'},
+      ]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  2: { label:'Tuesday', focus:'Lower Body & Core', color:'blue', sections:[
+      {title:'Lift · 40–50 min', tasks:[
+        {n:'Barbell Squat or Leg Press', d:'3 x 6–8'},
+        {n:'Romanian Deadlifts (DB or Barbell)', d:'3 x 8–10'},
+        {n:'Walking Lunges', d:'3 x 10 steps/leg'},
+        {n:'Hanging Leg Raises or Cable Woodchoppers', d:'3 x 12–15'},
+      ]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  3: { label:'Wednesday', focus:'Zone 2 Cardio + Light Recovery', color:'grey', sections:[
+      {title:'Cardio · Low Intensity', tasks:[
+        {n:'Brisk Walk / Incline Treadmill / Easy Bike', d:'30–45 min, conversational pace'},
+      ]},
+      {title:'Recovery', tasks:[
+        {n:'Light Stretch / Mobility Work', d:'10–15 min'},
+      ]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  4: { label:'Thursday', focus:'Push — Chest, Shoulders & Triceps', color:'gold', sections:[
+      {title:'Lift · 40–50 min', tasks:[
+        {n:'Flat Barbell or Heavy DB Bench Press', d:'3 x 6–8'},
+        {n:'Dumbbell Lateral Raises', d:'4 x 12–15'},
+        {n:'Cable/Dumbbell Chest Flyes', d:'3 x 10–12'},
+        {n:'Overhead Tricep Extension', d:'3 x 10–12'},
+        {n:'Incline Push-ups', d:'2 sets to failure'},
+      ]},
+      {title:'Recovery', tasks:[{n:'Sauna', d:'15 min post-workout'}]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  5: { label:'Friday', focus:'Pull — Back, Rear Delts & Biceps', color:'green', sections:[
+      {title:'Lift · 40–50 min', tasks:[
+        {n:'Chest-Supported Row or Barbell Row', d:'3 x 8–10'},
+        {n:'Neutral-Grip Cable Rows or Lat Pulldowns', d:'3 x 10–12'},
+        {n:'Face Pulls', d:'3 x 15'},
+        {n:'Incline Dumbbell Curls', d:'3 x 10–12'},
+        {n:'Dumbbell Hammer Curls', d:'3 x 10–12'},
+      ]},
+      {title:'Recovery', tasks:[{n:'Sauna', d:'15 min post-workout'}]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  6: { label:'Saturday', focus:'Legs & Core + HIIT Cardio', color:'plum', sections:[
+      {title:'Lift', tasks:[
+        {n:'Goblet Squats or Hack Squat', d:'3 x 10–12'},
+        {n:'Hamstring Curls (Seated or Lying)', d:'3 x 12–15'},
+        {n:'Calf Raises', d:'3 x 15'},
+      ]},
+      {title:'Cardio · High Intensity', tasks:[
+        {n:'Rower Intervals — 500m pace, 60s rest, 4–5 rounds', d:'15–20 min'},
+      ]},
+      {title:'Recovery · Optional', tasks:[
+        {n:'Contrast Therapy — Sauna 15 → Cold Plunge 2–3 → Sauna 10', d:'~30 min'},
+      ]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+  0: { label:'Sunday', focus:'Rest / Full Recovery', color:'grey', sections:[
+      {title:'Recovery', tasks:[{n:'Full Rest — no lifting, no scheduled cardio', d:''}]},
+      {title:'Supplements', tasks:[
+        {n:'Creatine Monohydrate', d:'5g'},
+        {n:'Protein Goal', d:'150–170g today'},
+      ]},
+    ]},
+};
+
+// ---------- storage wrapper: falls back to in-memory if window.storage is unavailable ----------
+const memoryStore = {};
+const persistent = (typeof window !== 'undefined' && !!window.storage);
+
+async function storageGet(key){
+  if(!persistent) return memoryStore.hasOwnProperty(key) ? {value:memoryStore[key]} : null;
+  try{
+    const res = await window.storage.get(key, false);
+    return res || null;
+  }catch(e){
+    return memoryStore.hasOwnProperty(key) ? {value:memoryStore[key]} : null;
+  }
+}
+async function storageSet(key, value){
+  memoryStore[key] = value;
+  if(!persistent) return;
+  try{
+    await window.storage.set(key, value, false);
+  }catch(e){
+    // silent fallback — already saved to memoryStore above
+  }
+}
+
+function pad(n){ return n<10 ? '0'+n : ''+n; }
+function isoDate(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function startOfWeek(d){
+  const day = d.getDay();
+  const diff = (day===0? -6 : 1-day);
+  const monday = new Date(d);
+  monday.setDate(d.getDate()+diff);
+  monday.setHours(0,0,0,0);
+  return monday;
+}
+function taskId(dow, si, ti){ return `${dow}-${si}-${ti}`; }
+function allTaskIds(routine){
+  const ids=[];
+  routine.sections.forEach((s,si)=> s.tasks.forEach((t,ti)=> ids.push(taskId(routine._dow,si,ti))));
+  return ids;
+}
+
+const today = new Date();
+const todayISO = isoDate(today);
+let selectedISO = todayISO;
+let weekDates = [];
+let weekStates = {};
+let currentEntries = {};
+let routineOverrides = {};
+let editMode = false;
+let draftSections = null;
+let saveTimer = null;
+
+async function loadEntries(iso){
+  const res = await storageGet('entries:'+iso);
+  if(res && res.value){ try{ return JSON.parse(res.value); }catch(e){ return {}; } }
+  return {};
+}
+async function saveEntries(iso, entries){
+  await storageSet('entries:'+iso, JSON.stringify(entries));
+}
+async function loadOverrides(){
+  const results = await Promise.all([0,1,2,3,4,5,6].map(async dow=>{
+    const res = await storageGet('routine:'+dow);
+    if(res && res.value){ try{ return [dow, JSON.parse(res.value)]; }catch(e){ return [dow,null]; } }
+    return [dow, null];
+  }));
+  results.forEach(([dow,sections])=>{ if(sections) routineOverrides[dow]=sections; });
+}
+
+function routineFor(iso){
+  const d = new Date(iso+'T00:00:00');
+  const dow = d.getDay();
+  const base = ROUTINES[dow];
+  return { ...base, _dow: dow, sections: routineOverrides[dow] || base.sections };
+}
+
+function computeWeekDates(){
+  const monday = startOfWeek(today);
+  weekDates = [];
+  for(let i=0;i<7;i++){
+    const d = new Date(monday);
+    d.setDate(monday.getDate()+i);
+    weekDates.push(isoDate(d));
+  }
+}
+
+async function refreshWeekStates(){
+  const results = await Promise.all(weekDates.map(async iso=>{
+    const routine = routineFor(iso);
+    const total = allTaskIds(routine).length;
+    const entries = await loadEntries(iso);
+    const done = allTaskIds(routine).filter(id=>entries[id]).length;
+    return [iso, {done, total, color:routine.color}];
+  }));
+  weekStates = Object.fromEntries(results);
+}
+
+function renderWeekStrip(){
+  const strip = document.getElementById('weekStrip');
+  strip.innerHTML = '';
+  const dowLabels = ['S','M','T','W','T','F','S'];
+  weekDates.forEach(iso=>{
+    const d = new Date(iso+'T00:00:00');
+    const st = weekStates[iso] || {done:0,total:0,color:'grey'};
+    const complete = st.total>0 && st.done>=st.total;
+    const chip = document.createElement('div');
+    chip.className = 'day-chip' + (iso===selectedISO?' selected':'') + (iso===todayISO?' today':'') + (complete?' complete':'');
+    chip.style.setProperty('--chip-color', COLORS[st.color]);
+    chip.innerHTML = `<div class="dow">${dowLabels[d.getDay()]}</div><div class="num">${d.getDate()}</div><div class="ring"></div>`;
+    chip.addEventListener('click', ()=> selectDate(iso));
+    strip.appendChild(chip);
+  });
+  const monday = new Date(weekDates[0]+'T00:00:00');
+  document.getElementById('weekLabel').textContent = monday.toLocaleDateString('en-US',{month:'short', day:'numeric'}).toUpperCase()+' WEEK';
+}
+
+function renderDay(){
+  const routine = routineFor(selectedISO);
+  const color = COLORS[routine.color];
+  document.getElementById('plateBar').style.background = color;
+  document.getElementById('brandDot').style.background = color;
+  document.getElementById('progressFill').style.background = color;
+  document.documentElement.style.setProperty('--accent', color);
+
+  const isToday = selectedISO===todayISO;
+  document.getElementById('dayName').textContent = routine.label + (isToday? ' · TODAY':'');
+  document.getElementById('dayFocus').textContent = routine.focus;
+
+  document.getElementById('editBtn').textContent = editMode ? 'DONE' : 'EDIT';
+  document.getElementById('editBtn').classList.toggle('active', editMode);
+  document.getElementById('progressRow').style.display = editMode ? 'none' : 'flex';
+  document.getElementById('editHint').style.display = editMode ? 'block' : 'none';
+
+  const sectionsSource = editMode ? draftSections : routine.sections;
+  const sectionsEl = document.getElementById('sections');
+  sectionsEl.innerHTML = '';
+
+  sectionsSource.forEach((sec, si)=>{
+    const wrap = document.createElement('div');
+    wrap.className = 'section';
+    const h = document.createElement('div');
+    h.className = 'section-title';
+    h.textContent = sec.title.toUpperCase();
+    wrap.appendChild(h);
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    sec.tasks.forEach((t, ti)=>{
+      const row = document.createElement('div');
+      if(editMode){
+        row.className = 'task-row edit-row';
+        row.innerHTML = `
+          <div class="edit-fields">
+            <input class="edit-input name-input" data-si="${si}" data-ti="${ti}" value="${escapeAttr(t.n)}" placeholder="Exercise name">
+            <input class="edit-input detail-input" data-si="${si}" data-ti="${ti}" value="${escapeAttr(t.d)}" placeholder="Sets x reps / duration">
+          </div>
+          <button class="delete-btn" data-si="${si}" data-ti="${ti}" aria-label="Delete exercise">×</button>`;
+        row.querySelector('.name-input').addEventListener('input', onEditInput('n'));
+        row.querySelector('.detail-input').addEventListener('input', onEditInput('d'));
+        row.querySelector('.delete-btn').addEventListener('click', onDeleteTask);
+      } else {
+        const id = taskId(routine._dow, si, ti);
+        const checked = !!currentEntries[id];
+        row.className = 'task-row' + (checked?' checked':'');
+        row.dataset.id = id;
+        row.innerHTML = `
+          <div class="checkbox">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke="#14151A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="task-body">
+            <div class="task-name-wrap">
+              <span class="task-name">${t.n}</span>
+              <span class="chalk-line"></span>
+            </div>
+            ${t.d ? `<div class="task-detail">${t.d}</div>` : ''}
+          </div>`;
+        row.addEventListener('click', ()=> toggleTask(id, row));
+      }
+      card.appendChild(row);
+    });
+
+    if(editMode){
+      const addRow = document.createElement('div');
+      addRow.className = 'add-row';
+      addRow.textContent = '+ Add exercise';
+      addRow.addEventListener('click', ()=> addTask(si));
+      card.appendChild(addRow);
+    }
+
+    wrap.appendChild(card);
+    sectionsEl.appendChild(wrap);
+  });
+
+  const resetWrap = document.getElementById('resetWrap');
+  resetWrap.innerHTML = '';
+  if(editMode){
+    const reset = document.createElement('div');
+    reset.className = 'reset-link';
+    reset.textContent = 'Reset this day to default';
+    reset.addEventListener('click', resetDay);
+    resetWrap.appendChild(reset);
+  }
+
+  if(!editMode) updateProgress(routine);
+  else{ document.getElementById('banner').classList.remove('show'); }
+}
+
+function escapeAttr(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+
+function onEditInput(field){
+  return (e)=>{
+    const si = +e.target.dataset.si, ti = +e.target.dataset.ti;
+    draftSections[si].tasks[ti][field] = e.target.value;
+    scheduleSaveDraft();
+  };
+}
+function onDeleteTask(e){
+  const si = +e.target.dataset.si, ti = +e.target.dataset.ti;
+  draftSections[si].tasks.splice(ti,1);
+  commitDraft();
+  renderDay();
+}
+function addTask(si){
+  draftSections[si].tasks.push({n:'', d:''});
+  commitDraft();
+  renderDay();
+  const inputs = document.querySelectorAll(`.name-input[data-si="${si}"]`);
+  if(inputs.length) inputs[inputs.length-1].focus();
+}
+function resetDay(){
+  const dow = routineFor(selectedISO)._dow;
+  draftSections = JSON.parse(JSON.stringify(ROUTINES[dow].sections));
+  commitDraft();
+  renderDay();
+}
+function scheduleSaveDraft(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(commitDraft, 500);
+}
+async function commitDraft(){
+  const dow = routineFor(selectedISO)._dow;
+  routineOverrides[dow] = JSON.parse(JSON.stringify(draftSections));
+  await storageSet('routine:'+dow, JSON.stringify(routineOverrides[dow]));
+  const routine = routineFor(selectedISO);
+  weekStates[selectedISO] = {
+    done: allTaskIds(routine).filter(i=>currentEntries[i]).length,
+    total: allTaskIds(routine).length,
+    color: routine.color
+  };
+  renderWeekStrip();
+}
+
+function updateProgress(routine){
+  const ids = allTaskIds(routine);
+  const done = ids.filter(id=>currentEntries[id]).length;
+  const total = ids.length;
+  const pct = total? Math.round((done/total)*100) : 0;
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressLabel').textContent = `${done}/${total}`;
+  const banner = document.getElementById('banner');
+  if(total>0 && done>=total){ banner.classList.add('show'); }
+  else{ banner.classList.remove('show'); }
+}
+
+async function toggleTask(id, rowEl){
+  currentEntries[id] = !currentEntries[id];
+  rowEl.classList.toggle('checked', currentEntries[id]);
+  if(navigator.vibrate) navigator.vibrate(currentEntries[id]?12:6);
+  await saveEntries(selectedISO, currentEntries);
+  const routine = routineFor(selectedISO);
+  updateProgress(routine);
+  weekStates[selectedISO] = {
+    done: allTaskIds(routine).filter(i=>currentEntries[i]).length,
+    total: allTaskIds(routine).length,
+    color: routine.color
+  };
+  renderWeekStrip();
+}
+
+async function selectDate(iso){
+  if(editMode){ editMode = false; draftSections = null; }
+  selectedISO = iso;
+  currentEntries = await loadEntries(iso);
+  renderWeekStrip();
+  renderDay();
+}
+
+document.getElementById('editBtn').addEventListener('click', ()=>{
+  if(!editMode){
+    const routine = routineFor(selectedISO);
+    draftSections = JSON.parse(JSON.stringify(routine.sections));
+    editMode = true;
+  } else {
+    editMode = false;
+    draftSections = null;
+  }
+  renderDay();
+});
+
+async function init(){
+  if(!persistent){
+    document.getElementById('sessionNote').textContent = 'Session only — reopen from Claude to save progress';
+  }
+  computeWeekDates();
+  await loadOverrides();
+  await refreshWeekStates();
+  currentEntries = await loadEntries(selectedISO);
+  renderWeekStrip();
+  renderDay();
+}
+init();
+</script>
+</body>
+</html>
